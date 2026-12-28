@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="ka"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>საწოლი 3D</title>
+<meta name="claude:search" content="საწოლის 3D მოდელი IFC ფაილიდან: ფილები, ლითონის ჩარჩო და დიქტი ზომებით. შეგიძლია დაატრიალო და ნახო ქათლისტი.">
+<style>
+:root{--bg:#e8ebee;--ink:#1d2329;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#c9ced3}}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--ink);font:15px system-ui,sans-serif;display:flex;flex-direction:column}
+header{padding:10px 14px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+header span{flex:1 1 220px}
+button{font:inherit;color:inherit;background:none;border:1px solid var(--ink);border-radius:4px;padding:6px 12px;cursor:pointer}
+#view{flex:1;min-height:0;overflow:hidden;touch-action:none}canvas{display:block}
+dialog{background:var(--bg);color:var(--ink);max-width:92vw;max-height:85%;overflow:auto}
+table{border-collapse:collapse}td,th{border:1px solid var(--ink);padding:5px 9px;text-align:right}
+tbody tr{cursor:pointer}
+</style></head><body>
+<header><span>საწოლი: 170.2 × 210.2 × 80.2 სმ. ზომები სანტიმეტრებშია.</span>
+<button id="cut">ქათლისტი</button><button id="dim">ზომები</button><button id="mat">მატრასი</button><button id="ply">დიქტი</button></header>
+<div id="view"></div>
+<dialog id="list"><button onclick="this.parentNode.close()">დახურვა</button>
+<p>დააჭირე ხაზს და დეტალი მოდელში გაწითლდება.</p>
+<table><thead><tr><th>მასალა</th><th>სიგრძე</th><th>სიგანე</th><th>სისქე</th><th>ცალი</th></tr></thead><tbody id="rows"></tbody></table></dialog>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+const P=[[2,55529.5,5196.5,338.7,1600.0,20.0,30.0],[2,55529.5,7176.5,338.7,1600.0,20.0,30.0],[2,55549.5,5691.5,338.7,1560.0,20.0,30.0],[2,55529.5,5196.5,338.7,20.0,2000.0,30.0],[2,55928.5,5196.5,368.7,20.0,2000.0,2.0],[2,55549.5,6681.5,338.7,1560.0,20.0,30.0],[2,55549.5,6186.5,338.7,1560.0,20.0,30.0],[2,56716.1,5196.5,368.7,20.0,2000.0,2.0],[2,56322.8,5196.5,368.7,20.0,2000.0,2.0],[2,57109.5,5196.5,338.7,20.0,2000.0,30.0],[0,56426.0,5191.2,201.3,500.0,18.0,70.0],[0,55470.2,7221.2,68.0,1702.0,18.0,800.0],[0,56312.2,5173.2,68.0,18.0,2030.0,270.0],[0,56426.0,5173.2,201.3,500.0,18.0,70.0],[1,55472.5,5139.7,66.0,1697.2,2097.0,2.0],[0,57118.2,5478.5,201.3,18.0,800.0,70.0],[0,55633.6,5191.2,201.3,500.0,18.0,70.0],[0,55506.2,5478.5,201.3,18.0,800.0,70.0],[0,57154.2,5173.2,68.0,18.0,2030.0,400.0],[0,55488.2,5173.2,68.0,18.0,2030.0,400.0],[0,57136.2,5173.2,68.0,18.0,2030.0,400.0],[0,55524.2,5478.5,201.3,18.0,800.0,70.0],[1,55529.5,5199.0,368.7,1597.5,1995.0,2.0],[0,55633.6,5173.2,201.3,500.0,18.0,70.0],[0,55470.2,7203.2,68.0,1702.0,18.0,800.0],[0,55470.2,5155.2,68.0,1702.0,18.0,400.0],[0,57100.2,5478.5,201.3,18.0,800.0,70.0],[0,55470.2,5137.2,68.0,1702.0,18.0,400.0],[0,55470.2,5173.2,68.0,18.0,2030.0,400.0]];
+const box=document.getElementById('view'),scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(30,1,1,5000);
+const ren=new THREE.WebGLRenderer({antialias:true,alpha:true});ren.setPixelRatio(Math.min(devicePixelRatio,2));box.appendChild(ren.domElement);
+const ctl=new THREE.OrbitControls(cam,ren.domElement);ctl.mouseButtons.MIDDLE=THREE.MOUSE.PAN;
+ren.domElement.addEventListener('mousedown',e=>{if(e.button===1)e.preventDefault()});
+scene.add(new THREE.HemisphereLight(0xffffff,0x777066,.95));
+const sun=new THREE.DirectionalLight(0xffffff,.3);sun.position.set(150,300,200);scene.add(sun);
+const names=['ფილა','დიქტი','ლითონი'];
+const mats=[{color:0xd0a46c},{color:0x82adf9,transparent:true,opacity:.45,depthWrite:false},{color:0x222428}].map(o=>new THREE.MeshLambertMaterial(o));
+const red=new THREE.MeshBasicMaterial({color:0xe5232b});
+const line=new THREE.LineBasicMaterial({color:0x3a2410});
+const labels=[],parts=[],groups={};
+function text(o,len,size,ax,half,rot,shift,col){
+  const c=document.createElement('canvas');c.width=256;c.height=64;const g=c.getContext('2d');
+  g.fillStyle=col;g.font='bold 52px system-ui,sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(+(len/10).toFixed(1),128,34);
+  const mat=new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c),transparent:true,depthWrite:false});
+  [-1,1].forEach(s=>{
+    const geo=new THREE.PlaneGeometry(size*4,size);
+    if(rot)geo.rotateZ(Math.PI/2);geo.translate(shift[0],shift[1],0);
+    if(ax===0)geo.rotateY(s*Math.PI/2);else if(ax===1)geo.rotateX(-s*Math.PI/2);else if(s<0)geo.rotateY(Math.PI);
+    const p=[0,0,0];p[ax]=s*(half+.08);geo.translate(...p);
+    const q=new THREE.Mesh(geo,mat);o.add(q);labels.push(q);
+  });
+}
+P.forEach(([t,x,y,z,dx,dy,dz])=>{
+  const d=[dx/10,dz/10,dy/10];
+  const o=new THREE.Mesh(new THREE.BoxGeometry(...d),mats[t]);
+  o.position.set((x+dx/2-56321.2)/10,(z+dz/2-66)/10,-(y+dy/2-6188.2)/10);scene.add(o);
+  o.add(new THREE.LineSegments(new THREE.EdgesGeometry(o.geometry),line));
+  const ax=d.indexOf(Math.min(...d)),a=ax===0?d[2]:d[0],b=ax===1?d[2]:d[1],h=d[ax]/2,col=t===2?'#fff':'#160c04';
+  const su=Math.min(6,a/5,b*.7),sv=Math.min(6,b/5,a*.45);
+  if(su>.8)text(o,a*10,su,ax,h,false,[0,-b/2+su/2],col);
+  if(sv>.8)text(o,b*10,sv,ax,h,true,[-a/2+sv/2,0],col);
+  const s=[dx,dy,dz].sort((m,n)=>n-m).map(Math.round),k=t+'|'+s;
+  (groups[k]=groups[k]||{t,s,list:[]}).list.push(o);parts.push({o,t});
+});
+// ასახდელი ჩარჩო: ღერძი თავის მხარეს
+const lid=new THREE.Group();lid.position.set(0,30.5,-100);scene.add(lid);scene.updateMatrixWorld();
+parts.forEach(p=>{if(p.t===2||(p.t===1&&p.o.position.y>20))lid.attach(p.o)});
+let open=false,down=[0,0];
+const ray=new THREE.Raycaster(),pt=new THREE.Vector2();
+ren.domElement.addEventListener('pointerdown',e=>down=[e.clientX,e.clientY]);
+ren.domElement.addEventListener('pointerup',e=>{
+  if(e.button!==0||Math.hypot(e.clientX-down[0],e.clientY-down[1])>6)return;
+  const r=ren.domElement.getBoundingClientRect();
+  pt.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);ray.setFromCamera(pt,cam);
+  const hit=ray.intersectObjects(scene.children,true).find(h=>h.object.isMesh&&h.object.visible);
+  let o=hit&&hit.object;while(o&&o!==lid)o=o.parent;
+  if(o)open=!open;
+});
+// წარწერა თავის ფილაზე
+{const c=document.createElement('canvas');c.width=1024;c.height=200;const g=c.getContext('2d');
+g.fillStyle='#3a1f0a';g.font='bold 120px system-ui,sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText('ქაფიანიძე',512,104);
+const sign=new THREE.Mesh(new THREE.PlaneGeometry(100,100*200/1024),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c),transparent:true,depthWrite:false}));
+sign.position.set(0,59,-101.35);scene.add(sign);}
+// მატრასი 160 × 200 × 20 სმ, აიხდება ჩარჩოსთან ერთად
+{const m=new THREE.Mesh(new THREE.BoxGeometry(160,20,200),new THREE.MeshLambertMaterial({color:0xf1eee6}));
+m.position.set(0,40.5,-.85);scene.add(m);
+m.add(new THREE.LineSegments(new THREE.EdgesGeometry(m.geometry),line));
+text(m,1600,6,1,10,false,[0,-97],'#160c04');text(m,2000,6,1,10,true,[-77,0],'#160c04');
+scene.updateMatrixWorld();lid.attach(m);
+document.getElementById('mat').onclick=()=>m.visible=!m.visible;}
+const G=Object.values(groups).sort((a,b)=>a.t-b.t||b.s[0]-a.s[0]||b.s[1]-a.s[1]);
+const rows=document.getElementById('rows'),dlg=document.getElementById('list');
+rows.innerHTML=G.map(g=>'<tr><td>'+[names[g.t],...g.s.map(v=>v/10),g.list.length].join('</td><td>')+'</td></tr>').join('');
+rows.onclick=e=>{const tr=e.target.closest('tr');if(!tr)return;
+  parts.forEach(p=>p.o.material=mats[p.t]);G[tr.sectionRowIndex].list.forEach(o=>{o.material=red;o.visible=true});dlg.close()};
+document.getElementById('cut').onclick=()=>dlg.showModal();
+document.getElementById('dim').onclick=()=>labels.forEach(l=>l.visible=!l.visible);
+document.getElementById('ply').onclick=()=>parts.forEach(p=>{if(p.t===1)p.o.visible=!p.o.visible});
+ctl.target.set(0,30,0);
+let first=true;
+function resize(){const w=box.clientWidth,h=box.clientHeight;ren.setSize(w,h);cam.aspect=w/h;cam.updateProjectionMatrix();
+  if(first){const k=Math.max(1,1.3/cam.aspect);cam.position.set(-260*k,240*k,330*k);first=false}}
+addEventListener('resize',resize);resize();
+(function loop(){requestAnimationFrame(loop);lid.rotation.x+=((open?-.75:0)-lid.rotation.x)*.08;ctl.update();ren.render(scene,cam)})();
+</script></body></html>
