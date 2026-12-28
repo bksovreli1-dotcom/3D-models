@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="ka">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ჩემი 3D მოდელები</title>
+<style>
+:root{--bg:#f2f2f2;--card:#fff;--ink:#333;--soft:#888;--line:#ddd;--acc:#f28c28}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px system-ui,sans-serif}
+header{position:sticky;top:0;z-index:2;background:var(--card);border-bottom:1px solid var(--line);display:flex;gap:16px;align-items:center;padding:12px 24px;flex-wrap:wrap}
+header b{font-size:22px}
+input{flex:1;min-width:180px;font:inherit;padding:10px 14px;border:1px solid var(--line);border-radius:4px}
+#upload{background:var(--acc);color:#fff;text-decoration:none;font-weight:700;padding:10px 22px;border-radius:4px}
+#grid{max-width:1600px;margin:auto;padding:32px 24px;display:grid;gap:32px;grid-template-columns:repeat(auto-fill,minmax(min(360px,100%),1fr))}
+.card{background:var(--card);border:0;padding:0;border-radius:4px;overflow:hidden;box-shadow:0 1px 6px #0002;cursor:pointer;text-align:left;font:inherit;color:inherit;transition:transform .15s,box-shadow .15s}
+.card:hover,.card:focus-visible{transform:translateY(-4px);box-shadow:0 8px 20px #0003}
+.thumb{display:block;position:relative;aspect-ratio:16/9;background:#2b2f36;overflow:hidden}
+.thumb iframe,.thumb img{position:absolute;inset:0;width:100%;height:100%;border:0;object-fit:cover;pointer-events:none}
+.thumb iframe{width:200%;height:200%;transform:scale(.5);transform-origin:0 0}
+.info{display:flex;justify-content:space-between;gap:12px;padding:18px 16px}
+.info span+span{color:var(--soft)}
+#viewer{position:fixed;inset:0;z-index:5;background:var(--card);display:flex;flex-direction:column}
+#viewer[hidden]{display:none}
+#viewer div{display:flex;justify-content:space-between;align-items:center;padding:10px 16px}
+#viewer iframe{flex:1;border:0}
+#close{font:inherit;padding:8px 16px;cursor:pointer}
+</style>
+</head>
+<body>
+<header>
+<b>ჩემი 3D</b>
+<input id="q" type="search" placeholder="მოძებნე მოდელი" aria-label="ძიება">
+<a id="upload" target="_blank" rel="noopener">⬆ ატვირთვა</a>
+</header>
+<main id="grid">იტვირთება…</main>
+<div id="viewer" hidden><div><b id="name"></b><button id="close">დახურვა ✕</button></div><iframe id="frame" title="3D მოდელი" allowfullscreen></iframe></div>
+<script>
+// საკუთარი დომენის შემთხვევაში ჩაწერე ხელით, მაგ. 'giorgi/modelebi'
+let REPO='';
+const seg=location.pathname.split('/')[1];
+if(!REPO)REPO=location.hostname.split('.')[0]+'/'+(seg&&!seg.endsWith('.html')?seg:location.hostname);
+const $=id=>document.getElementById(id),grid=$('grid');
+$('upload').href='https://github.com/'+REPO+'/upload/main/models';
+const title=n=>n.slice(0,-5).replace(/[-_]/g,' ');
+function show(files){
+  grid.textContent='';
+  const images=files.filter(f=>/\.(jpe?g|png|webp)$/i.test(f.name));
+  files.filter(f=>/\.html$/i.test(f.name)).forEach(f=>{
+    const url='models/'+encodeURIComponent(f.name),base=f.name.slice(0,-5);
+    const card=document.createElement('button');card.className='card';card.dataset.t=title(f.name).toLowerCase();
+    card.innerHTML='<span class="thumb"></span><span class="info"><span></span><span></span></span>';
+    const img=images.find(i=>i.name.replace(/\.\w+$/,'')===base);
+    const pre=document.createElement(img?'img':'iframe');
+    pre.loading='lazy';pre.src=img?'models/'+encodeURIComponent(img.name):url;pre.tabIndex=-1;
+    if(img)pre.alt='';else pre.title=title(f.name);
+    card.querySelector('.thumb').appendChild(pre);
+    const info=card.querySelectorAll('.info span');info[0].textContent=title(f.name);info[1].textContent=Math.ceil(f.size/1024)+' KB';
+    card.onclick=()=>location.hash=encodeURIComponent(f.name);
+    grid.appendChild(card);
+  });
+  if(!grid.children.length)grid.textContent='models საქაღალდეში .html ფაილი არ არის.';
+  route();
+}
+function route(){
+  const n=decodeURIComponent(location.hash.slice(1));
+  $('viewer').hidden=!n;$('name').textContent=n?title(n):'';
+  $('frame').src=n?'models/'+encodeURIComponent(n):'about:blank';
+}
+addEventListener('hashchange',route);
+$('close').onclick=()=>location.hash='';
+$('q').oninput=e=>grid.querySelectorAll('.card').forEach(c=>c.hidden=!c.dataset.t.includes(e.target.value.toLowerCase()));
+fetch('https://api.github.com/repos/'+REPO+'/contents/models',{cache:'no-store'})
+  .then(r=>{if(!r.ok)throw r.status;return r.json()})
+  .then(show)
+  .catch(e=>grid.textContent=e===404?'ვერ მოიძებნა "models" საქაღალდე ('+REPO+'). შეამოწმე, რომ ატვირთულია და რეპოზიტორია Public-ია.':'სია ვერ ჩაიტვირთა ('+e+'). გვერდი უნდა გახსნა github.io მისამართით.');
+</script>
+</body>
+</html>
